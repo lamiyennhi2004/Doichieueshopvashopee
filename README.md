@@ -4,7 +4,7 @@ Trang web gộp 2 script `doi_chieu.py` và `doi_chieu_adjustment.py` thành m�
 
 | Phần | File đầu vào (trang tự tìm trong mọi thư mục con) | File kết quả |
 |---|---|---|
-| 1. Đối chiếu đơn hàng (= `doi_chieu.py`) | `BaoCao_Shopee_YYYY-MM.xlsx`, `Chi_tiet_don_hang_theo_kenh.xlsx`, `BaoCao_Shopee_Tonghop_2026.xlsx`, `tra_hang.xlsx` | `KẾT_QUẢ_ĐỐI_CHIẾU_SHOPEE_VỚI_ESHOP_YYYY-MM.xlsx`, `KẾT_QUẢ_ĐỐI_CHIẾU_ESHOP_VỚI_SHOPEE_YYYY-MM.xlsx` |
+| 1. Đối chiếu đơn hàng (= `doi_chieu.py`) | `BaoCao_Shopee_YYYY-MM.xlsx`, `Chi_tiet_don_hang_theo_kenh.xlsx`, `BaoCao_Shopee_Tonghop_2026.xlsx` | `KẾT_QUẢ_ĐỐI_CHIẾU_SHOPEE_VỚI_ESHOP_YYYY-MM.xlsx`, `KẾT_QUẢ_ĐỐI_CHIẾU_ESHOP_VỚI_SHOPEE_YYYY-MM.xlsx` |
 | 2. Đối chiếu Adjustment (= `doi_chieu_adjustment.py`) | các file `Income...` (sheet Adjustment), file `tong_hop_don` (sheet Trả hàng + Bồi thường), Phân loại KHO (tuỳ chọn) | `Doi_chieu_Adjustment_va_eShop.xlsx` hoặc `..._T10-2026.xlsx` |
 
 ## Phần dùng chung đã gộp gọn
@@ -24,6 +24,10 @@ Trang web gộp 2 script `doi_chieu.py` và `doi_chieu_adjustment.py` thành m�
 Trình duyệt khác (Safari, Firefox) dùng nút **Chọn thư mục** hoặc **Chọn từng file**; kết quả sẽ được tải về máy.
 
 Nếu cùng một loại file có nhiều bản (ví dụ 2 file Chi_tiet ở 2 thư mục), trang dùng file sửa gần nhất và ghi rõ đường dẫn. Bỏ qua file tạm `~$` và các file kết quả cũ.
+
+## Thay đổi so với script cũ
+
+- Không cần file `tra_hang.xlsx` nữa: ở file kết quả eShop với Shopee, hóa đơn nào có chữ **TH** trong Số hóa đơn được ghi là **Trả hàng** (vẫn xét sau bước khớp "ĐH Tháng N" như cũ).
 
 ## Đã kiểm tra
 

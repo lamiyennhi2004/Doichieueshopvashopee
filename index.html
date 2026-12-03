@@ -228,7 +228,6 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     { kind: 'tonghop', test: (n) => n.includes('shopeetonghop') },           // BaoCao_Shopee_Tonghop_2026 (dùng chung)
     { kind: 'income', test: (n) => n.includes('income') },
     { kind: 'chitiet', test: (n) => n.includes('chitietdonhangtheokenh') },
-    { kind: 'trahang', test: (n) => n.startsWith('trahang') },
     { kind: 'baocao', test: (n, raw) => n.startsWith('baocaoshopee') && /(\d{4})-(\d{2})/.test(raw) },
   ];
 
@@ -548,13 +547,13 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   const yearIn = (name) => { const m = /(20\d{2})/.exec(name); return m ? +m[1] : 0; };
   // files: [{ path, name, lastModified, depth }]. Trả về các file đã phân loại + file được chọn cho mỗi loại.
   function locate(files) {
-    const by = { tonghopdon: [], kho: [], tonghop: [], income: [], chitiet: [], trahang: [], baocao: [] };
+    const by = { tonghopdon: [], kho: [], tonghop: [], income: [], chitiet: [], baocao: [] };
     for (const f of files) { const k = classifyFile(f.name); if (k) by[k].push(f); }
     const newest = (arr, extra) => arr.slice().sort((a, b) => (extra ? extra(b) - extra(a) : 0) || (b.lastModified || 0) - (a.lastModified || 0) || a.path.split('/').length - b.path.split('/').length || walkCmp(a.path, b.path))[0] || null;
     by.income.sort((a, b) => walkCmp(a.path, b.path));
     by.baocao.sort((a, b) => (ymOf(a.name).key < ymOf(b.name).key ? -1 : ymOf(a.name).key > ymOf(b.name).key ? 1 : (a.lastModified || 0) - (b.lastModified || 0)));
     const pick = {
-      chitiet: newest(by.chitiet), trahang: newest(by.trahang), tonghop: newest(by.tonghop, (f) => yearIn(f.name)),
+      chitiet: newest(by.chitiet), tonghop: newest(by.tonghop, (f) => yearIn(f.name)),
       tonghopdon: newest(by.tonghopdon), kho: newest(by.kho),
     };
     pick.khoSrc = pick.kho || pick.tonghop; // Phân loại KHO: ưu tiên file phan_loai_kho, không có thì dùng BaoCao_Shopee_Tonghop
@@ -630,7 +629,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       if (!cand.length) throw new Error(`Không có file BaoCao_Shopee tháng ${p2(target.month)}${target.year ? '/' + target.year : ''}. Các tháng hiện có: ${list.map((f) => ymOf(f.name).m + '/' + ymOf(f.name).y).join(', ')}`);
       file = cand[cand.length - 1];
     }
-    for (const [k, label] of [['chitiet', 'Chi_tiet_don_hang_theo_kenh.xlsx'], ['tonghop', 'BaoCao_Shopee_Tonghop_2026.xlsx'], ['trahang', 'tra_hang.xlsx']]) {
+    for (const [k, label] of [['chitiet', 'Chi_tiet_don_hang_theo_kenh.xlsx'], ['tonghop', 'BaoCao_Shopee_Tonghop_2026.xlsx']]) {
       if (!input[k]) throw new Error(`Không tìm thấy file ${label}`);
     }
     const ym = ymOf(file.name); const suffix = `_${ym.y}-${ym.m}`;
@@ -694,18 +693,13 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       if (t !== null) { const n = pyInt(t, `Cột "Tháng" trong ${input.tonghop.name}`); if (maxThang === null || n > maxThang) maxThang = n; }
     }
     if (maxThang === null) throw new Error(`Cột "Tháng" trong ${input.tonghop.name} không có giá trị nào`);
-    progress({ msg: `Đọc ${input.trahang.name}` });
-    const wbTra = await load(input.trahang, null);
-    const tra = readPandas(R.grid(wbTra.Sheets[wbTra.SheetNames[0]]), 7, 'str');
-    const iTra = colIdx(tra, 'Số hóa đơn', input.trahang.name);
-    const traSet = new Set(tra.rows.map((r) => r[iTra]).filter((v) => v !== null));
 
     const ghi2 = rows2.map((r) => {
       const soHd = r[iSo];
       if (soHd === null) return null;
       const ma = r[iMa2]; const maS = ma !== null ? pyStr(ma) : ''; const soS = pyStrip(pyStr(soHd));
       if (thangLookup.has(maS)) return `ĐH Tháng ${pyInt(thangLookup.get(maS), `Tháng của đơn ${maS} trong ${input.tonghop.name}`)}`;
-      if (traSet.has(soS)) return 'Trả hàng';
+      if (soS.includes('TH')) return 'Trả hàng'; // hóa đơn có chữ TH là hóa đơn trả hàng (không cần file tra_hang)
       const th = tsMonth(r[iNgay]);
       if (th !== null && th > maxThang) return 'Tháng sau';
       if (soS && !soS.endsWith('TH') && !maS) return 'Đơn bồi thường';
@@ -733,7 +727,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     const count = (arr) => { const m = new Map(); for (const v of arr) if (v !== null) m.set(v, (m.get(v) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); };
     return {
       month: `${ym.m}/${ym.y}`,
-      used: { baocao: file.path, chitiet: input.chitiet.path, tonghop: input.tonghop.path, trahang: input.trahang.path },
+      used: { baocao: file.path, chitiet: input.chitiet.path, tonghop: input.tonghop.path },
       files: [
         { name: name1, buffer: buf1, sheets: [prevSheet('ĐỐI CHIẾU SHOPEE VỚI ESHOP', cols, out1), prevSheet('CẦN XỬ LÝ', CAN_XU_LY_COLS, canXuLy)] },
         { name: name2, buffer: buf2, sheets: [prevSheet('ĐỐI CHIẾU ESHOP VỚI SHOPEE', cols2, out2.filter((r) => r[2] !== null))] },
@@ -1208,20 +1202,23 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   }
   const prevSheet = (name, headers, rows) => ({ name, headers: headers.map(pyStr), count: rows.length, preview: rows.slice(0, 300).map((r) => r.map(disp)) });
 
-  // tasks: ['orders', 'adjust']; input: { baocao:[], chitiet, tonghop, trahang, income:[], tonghopdon, khoSrc } (mỗi file: {path,name,file|data,lastModified,size})
+  // tasks: ['orders', 'adjust']; input: { baocao:[], chitiet, tonghop, income:[], tonghopdon, khoSrc } (mỗi file: {path,name,file|data,lastModified,size})
   async function run(tasks, input, opts, XLSX, progress) {
     const R = makeReader(XLSX);
     const cache = new Map();
     const tick = () => new Promise((r) => setTimeout(r, 0));
     const load = async (f, sheets) => {
-      const buf = f.data || await f.file.arrayBuffer();
+      let buf;
+      try { buf = f.data || await f.file.arrayBuffer(); } catch (e) {
+        throw new Error(`Không mở được file ${f.path} (${(e && e.name) || e}). Có thể file đang mở trong Excel, chưa tải về từ OneDrive/Drive, vừa bị đổi tên/di chuyển, hoặc đường dẫn quá dài. Đóng Excel, bấm Quét lại rồi chạy lại nhé.`);
+      }
       if (opts && opts.yieldUI) await tick();
       return R.read(buf, sheets || undefined);
     };
     const target = parseMonth(opts && opts.month);
     const out = {};
     for (const t of tasks) {
-      const warns = [];
+      const warns = (opts && opts.unreadable || []).map((x) => `Không đọc được, đã bỏ qua: ${x}`);
       const ctx = { R, load, cache, warns, progress: (p) => progress && progress(Object.assign({ task: t }, p)) };
       try {
         const res = t === 'orders' ? await runOrders(ctx, input, target) : await runAdjust(ctx, input, target);
@@ -1318,7 +1315,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     return `<li class="slot ok"><span class="ic">✓</span><span class="t">${esc(label)}${opts.tag ? `<span class="tag">${esc(opts.tag)}</span>` : ''}</span><span class="p">${esc(f.path)}${esc(many)}</span></li>`;
   }
   function renderSlots() {
-    const by = found ? found.by : { baocao: [], income: [], chitiet: [], tonghop: [], trahang: [], tonghopdon: [], kho: [] };
+    const by = found ? found.by : { baocao: [], income: [], chitiet: [], tonghop: [], tonghopdon: [], kho: [] };
     const pick = found ? found.pick : {};
     const { t } = target();
     const bc = pickBaocao(t || null);
@@ -1328,7 +1325,6 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         : slot('BaoCao_Shopee_YYYY-MM (sheet Shopee_Orders)', null, { missing: by.baocao.length ? 'Không có file đúng tháng đã chọn' : 'Chưa thấy file BaoCao_Shopee_YYYY-MM.xlsx' }),
       slot('Chi_tiet_don_hang_theo_kenh (eShop)', pick.chitiet, { all: by.chitiet }),
       slot('BaoCao_Shopee_Tonghop', pick.tonghop, { all: by.tonghop, tag: 'dùng chung 2 phần' }),
-      slot('tra_hang (bảng kê hóa đơn trả hàng)', pick.trahang, { all: by.trahang }),
     ].join('');
     const inc = by.income;
     const incSlot = inc.length
@@ -1349,7 +1345,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     refresh();
   }
   const ready = {
-    orders: () => found && found.by.baocao.length && found.pick.chitiet && found.pick.tonghop && found.pick.trahang && !target().err,
+    orders: () => found && found.by.baocao.length && found.pick.chitiet && found.pick.tonghop && !target().err,
     adjust: () => found && found.by.income.length && found.pick.tonghopdon && !target().err,
   };
   function refresh() {
@@ -1367,7 +1363,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     fstat(n
       ? `Đang dùng <b>${esc(label)}</b>: nhận ra ${fmt(n)} file. ${okA && okB ? 'Đủ file cho cả 2 phần.' : okA ? 'Đủ file cho phần 1, phần 2 còn thiếu (xem bên dưới).' : okB ? 'Đủ file cho phần 2, phần 1 còn thiếu (xem bên dưới).' : 'Còn thiếu file, xem danh sách bên dưới.'} `
         + (canSave ? `Kết quả sẽ được lưu thẳng vào thư mục <b>${esc(label)}</b>.` : 'Với cách chọn này, file kết quả sẽ được tải về máy.')
-      : `Trong <b>${esc(label)}</b> chưa thấy file nào trùng tên mẫu (BaoCao_Shopee_YYYY-MM, Chi_tiet_don_hang_theo_kenh, BaoCao_Shopee_Tonghop, tra_hang, Income..., tong_hop_don). Bạn chọn đúng thư mục lớn chứa dữ liệu nhé.`);
+      : `Trong <b>${esc(label)}</b> chưa thấy file nào trùng tên mẫu (BaoCao_Shopee_YYYY-MM, Chi_tiet_don_hang_theo_kenh, BaoCao_Shopee_Tonghop, Income..., tong_hop_don). Bạn chọn đúng thư mục lớn chứa dữ liệu nhé.`);
     renderChips(); renderSlots();
   }
 
@@ -1378,19 +1374,30 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   async function useDir(h) {
     root = h;
     fstat(`Đang quét thư mục <b>${esc(h.name)}</b> và các thư mục con...`);
-    const metas = []; let seen = 0;
+    const metas = [], skipped = []; let seen = 0;
     async function walk(d, parts, depth) {
-      for await (const [name, e] of d.entries()) {
-        if (e.kind === 'directory') { if (!SKIP.test(name) && depth < 8) await walk(e, parts.concat(name), depth + 1); continue; }
-        if (!/\.xlsx$/i.test(name)) continue;
-        if (++seen % 40 === 0) fstat(`Đang quét... đã thấy ${fmt(seen)} file Excel`);
-        if (!DC.classifyFile(name)) continue;
-        const f = await e.getFile();
-        metas.push({ path: parts.concat(name).join('/'), name, lastModified: f.lastModified, size: f.size, get: () => e.getFile() });
-      }
+      let it;
+      try { it = d.entries(); } catch (e) { skipped.push([parts.join('/'), e]); return; }
+      try {
+        for await (const [name, e] of it) {
+          if (e.kind === 'directory') { if (!SKIP.test(name) && depth < 8) await walk(e, parts.concat(name), depth + 1); continue; }
+          if (!/\.xlsx$/i.test(name)) continue;
+          if (++seen % 40 === 0) fstat(`Đang quét... đã thấy ${fmt(seen)} file Excel`);
+          if (!DC.classifyFile(name)) continue;
+          const path = parts.concat(name).join('/');
+          try {
+            const f = await e.getFile();
+            metas.push({ path, name, lastModified: f.lastModified, size: f.size, get: () => e.getFile() });
+          } catch (err) { skipped.push([path, err]); }
+        }
+      } catch (err) { skipped.push([parts.join('/'), err]); }
     }
     await walk(h, [h.name], 0);
     useFiles(metas, h.name, true);
+    if (skipped.length) {
+      console.warn('Không đọc được:', skipped);
+      $('fstat').insertAdjacentHTML('beforeend', `<br><span style="color:var(--red)">Không đọc được ${skipped.length} mục (thường do file đang mở trong Excel hoặc chưa tải về từ OneDrive/Google Drive), đã bỏ qua: ${skipped.slice(0, 5).map(([p, e]) => `<b>${esc(p)}</b> (${esc((e && (e.name || e.message)) || e)})`).join(', ')}${skipped.length > 5 ? '...' : ''}. Đóng Excel rồi bấm <b>Quét lại</b>.</span>`);
+    }
     $('again').hidden = true; $('rescan').hidden = false;
   }
 
@@ -1406,13 +1413,22 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   } else {
     $('pick').addEventListener('click', async () => {
       try {
-        const h = await window.showDirectoryPicker({ id: 'doi-chieu-shopee-eshop', mode: 'readwrite' });
+        let h;
+        try { h = await window.showDirectoryPicker({ id: 'doi-chieu-shopee-eshop', mode: 'readwrite' }); }
+        catch (e) {
+          if (e && e.name === 'AbortError') return;
+          console.error(e);
+          fstat(e && e.name === 'SecurityError'
+            ? 'Trình duyệt không cho mở thư mục ở đây. Hãy dùng nút <b>Chọn thư mục (cách khác)</b>, hoặc mở file index.html / link GitHub Pages bằng Chrome hoặc Edge.'
+            : `Không mở được thư mục (${esc(e && (e.message || e.name) || e)}). Nếu bạn chọn thẳng ổ đĩa, Desktop, Downloads hoặc Documents, Chrome sẽ chặn: hãy tạo 1 thư mục riêng bên trong rồi chọn thư mục đó. Hoặc dùng nút <b>Chọn thư mục (cách khác)</b>.`);
+          return;
+        }
         try { await kv('dir', h); } catch (e) {}
         await useDir(h);
       } catch (e) {
-        if (e && e.name === 'AbortError') return;
         console.error(e);
-        fstat('Trình duyệt không cho mở thư mục ở đây (khung xem trước chặn). Hãy dùng nút <b>Chọn thư mục (cách khác)</b>, hoặc mở bản trên GitHub Pages / file index.html bằng Chrome hoặc Edge.');
+        fstat(`Quét thư mục bị lỗi: ${esc(e && (e.message || e.name) || e)}. Bạn thử bấm <b>Quét lại</b>, hoặc dùng nút <b>Chọn thư mục (cách khác)</b>.`);
+        $('rescan').hidden = !root;
       }
     });
     kv('dir').then((h) => {
@@ -1422,7 +1438,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         try {
           if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') return;
           await useDir(h);
-        } catch (e) { $('again').hidden = true; fstat('Không mở lại được thư mục lần trước, bạn bấm <b>Kết nối thư mục</b> để chọn lại nhé.'); }
+        } catch (e) { console.error(e); fstat(`Không mở lại được thư mục lần trước (${esc(e && (e.message || e.name) || e)}). Bạn bấm <b>Kết nối thư mục</b> để chọn lại nhé.`); }
       });
     }).catch(() => {});
   }
@@ -1492,6 +1508,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   }
 
   const dlLabel = (n) => n.startsWith(DC.OUT.shopeeVsEshop) ? 'Tải file Shopee với eShop' : n.startsWith(DC.OUT.eshopVsShopee) ? 'Tải file eShop với Shopee' : 'Tải file Adjustment';
+  let lastBad = [];
   async function runTasks(tasks) {
     tasks = tasks.filter((k) => ready[k]());
     if (!tasks.length) return;
@@ -1504,14 +1521,25 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     }
     say(tasks.length > 1 ? 'Đang chạy cả hai phần...' : `Đang chạy ${TITLE[tasks[0]].toLowerCase()}...`);
     try {
-      const f = async (m) => (m ? { path: m.path, name: m.name, lastModified: m.lastModified, size: m.size, file: await m.get() } : null);
+      // Mở thử từng file trước khi chạy: file nào không mở được thì bỏ qua và báo rõ đường dẫn
+      const bad = [];
+      const f = async (m) => {
+        if (!m) return null;
+        try {
+          const file = await m.get();
+          await file.slice(0, 4).arrayBuffer();
+          return { path: m.path, name: m.name, lastModified: m.lastModified, size: m.size, file };
+        } catch (e) { bad.push(`${m.path} (${(e && e.name) || e})`); return null; }
+      };
+      const many = async (list) => (await Promise.all(list.map(f))).filter(Boolean);
       const { by, pick } = found;
       const input = {
-        baocao: await Promise.all(by.baocao.map(f)), chitiet: await f(pick.chitiet), tonghop: await f(pick.tonghop), trahang: await f(pick.trahang),
-        income: tasks.includes('adjust') ? await Promise.all(by.income.map(f)) : [], tonghopdon: await f(pick.tonghopdon), khoSrc: await f(pick.khoSrc),
+        baocao: tasks.includes('orders') ? await many(by.baocao) : [], chitiet: await f(pick.chitiet), tonghop: await f(pick.tonghop),
+        income: tasks.includes('adjust') ? await many(by.income) : [], tonghopdon: await f(pick.tonghopdon), khoSrc: await f(pick.khoSrc),
       };
+      lastBad = bad;
       const t0 = performance.now();
-      const res = await exec(tasks, input, { month }, (p) => {
+      const res = await exec(tasks, input, { month, unreadable: bad }, (p) => {
         const k = p.task; if (!bar[k]) return;
         grow[k] = p.writing ? 95 : p.total ? Math.max(grow[k], 5 + Math.round((p.done / p.total) * 75)) : Math.min(90, grow[k] + 9);
         bar[k].style.width = grow[k] + '%';
@@ -1523,7 +1551,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
         const r = res[k];
         bar[k].style.width = '100%';
         if (!r || r.error) {
-          $('pg-' + k).hidden = true; $('pt-' + k).className = 'pt err'; $('pt-' + k).textContent = 'Lỗi: ' + (r ? r.error : 'không có kết quả');
+          $('pg-' + k).hidden = true; $('pt-' + k).className = 'pt err'; $('pt-' + k).textContent = 'Lỗi: ' + (r ? r.error : 'không có kết quả') + (lastBad.length ? ` · Không đọc được ${lastBad.length} file: ${lastBad.slice(0, 4).join('; ')}${lastBad.length > 4 ? '...' : ''}. Đóng Excel / tải file về máy hẳn (OneDrive, Drive), hoặc chuyển thư mục lên gần ổ đĩa cho đường dẫn ngắn lại, rồi bấm Quét lại.` : '');
           continue;
         }
         ok++; results[k] = r;
@@ -1539,8 +1567,8 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       }
       const first = tasks.find((k) => results[k] && !res[k].error);
       if (first) show(first);
-      const bad = tasks.filter((k) => res[k] && res[k].error);
-      if (bad.length) say(bad.map((k) => `${TITLE[k]} bị lỗi: ${res[k].error}`).join(' · '), true);
+      const failed = tasks.filter((k) => res[k] && res[k].error);
+      if (failed.length) say(failed.map((k) => `${TITLE[k]} bị lỗi: ${res[k].error}`).join(' · '), true);
       else say(ok > 1 ? `Xong cả hai phần.${saved ? ' File kết quả đã nằm trong thư mục ' + root.name + '.' : ' Bấm nút Tải để lấy file.'}` : saved ? `Xong. Đã lưu vào thư mục ${root.name}.` : 'Xong. Bấm nút Tải để lấy file.');
     } catch (e) {
       console.error(e); say('Lỗi: ' + (e.message || e), true);
