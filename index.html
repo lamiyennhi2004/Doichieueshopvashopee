@@ -1394,9 +1394,14 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     $('again').hidden = true; $('rescan').hidden = false;
   }
 
-  if (!window.showDirectoryPicker) {
+  // Trang nằm trong khung (bản xem thử) thì trình duyệt chặn "Kết nối thư mục": dùng ngay cách chọn thư mục thường
+  const framed = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
+  if (!window.showDirectoryPicker || framed) {
     $('pick').hidden = true;
-    fstat('Bấm <b>Chọn thư mục</b> và chọn thư mục lớn chứa dữ liệu. Kết quả sẽ được tải về máy (muốn lưu thẳng vào thư mục, hãy mở trang bằng Chrome hoặc Edge trên máy tính).');
+    $('altl').className = 'btn fb';
+    fstat(framed
+      ? 'Bấm <b>Chọn thư mục</b> và chọn thư mục lớn chứa dữ liệu (trình duyệt sẽ hỏi "Tải lên?", bấm đồng ý: file vẫn chỉ đọc trên máy bạn). Ở bản xem thử này kết quả sẽ được tải về máy. Muốn lưu thẳng vào thư mục, hãy mở file index.html (hoặc link GitHub Pages) bằng Chrome hoặc Edge.'
+      : 'Bấm <b>Chọn thư mục</b> và chọn thư mục lớn chứa dữ liệu. Kết quả sẽ được tải về máy (muốn lưu thẳng vào thư mục, hãy mở trang bằng Chrome hoặc Edge trên máy tính).');
     $('altl').lastChild.textContent = 'Chọn thư mục';
   } else {
     $('pick').addEventListener('click', async () => {
